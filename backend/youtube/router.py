@@ -21,10 +21,10 @@ setup_logging()
 router = APIRouter(tags=["youtube"])
 
 # TTLs (seconds)
-_TTL_PLAYLIST_META = 3600   # 1 hour
-_TTL_PLAYLIST_ITEMS = 1800  # 30 min
-_TTL_USER_PLAYLISTS = 300   # 5 min
-_TTL_ACCESSED = 120         # 2 min
+_TTL_PLAYLIST_META = 3600   
+_TTL_PLAYLIST_ITEMS = 1800  
+_TTL_USER_PLAYLISTS = 300   
+_TTL_ACCESSED = 120         
 
 
 def _yt_client(user: dict) -> YouTubeClient:

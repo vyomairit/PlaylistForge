@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react'
+import axios from 'axios'
 import { getUserPlaylists, getPlaylistItems, getPlaylist, getAccessedPlaylists, type PlaylistSummary } from '../api/youtube'
 import useStore from '../store/useStore'
+
+function errorMessage(error: unknown, fallback: string): string {
+  if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.detail
+    if (typeof detail === 'string') return detail
+  }
+  return fallback
+}
 
 function extractPlaylistId(input: string): string {
   try {
@@ -25,7 +34,7 @@ export default function PlaylistSelector() {
     setLoading(true)
     getUserPlaylists()
       .then(setMyPlaylists)
-      .catch(() => setError('Failed to load playlists'))
+      .catch((error: unknown) => setError(errorMessage(error, 'Failed to load playlists')))
       .finally(() => setLoading(false))
   }, [myPlaylists.length, setMyPlaylists])
 
@@ -41,8 +50,8 @@ export default function PlaylistSelector() {
       const videos = await getPlaylistItems(playlist.id)
       setSourceVideos(videos)
       getAccessedPlaylists().then(setAccessedPlaylists).catch(() => {})
-    } catch {
-      setError('Failed to load videos')
+    } catch (error: unknown) {
+      setError(errorMessage(error, 'Failed to load videos'))
     } finally {
       setLoadingVideos(false)
     }
