@@ -1,5 +1,8 @@
 import logging
 import json
+import os
+import asyncio
+import httpx
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -16,12 +19,31 @@ from db.db_client import SupabaseClient
 logger = logging.getLogger(__name__)
 
 
+KEEP_ALIVE_INTERVAL_SECONDS = 14 * 60
+
+async def _keep_alive():
+    url = os.environ.get("RENDER_EXTERNAL_URL")
+    if not url:
+        logger.info("RENDER_EXTERNAL_URL unset — keep-alive disabled")
+        return
+    async with httpx.AsyncClient(timeout=30) as client:
+        while True:
+            await asyncio.sleep(KEEP_ALIVE_INTERVAL_SECONDS)
+            try:
+                resp = await client.get(url)
+                logger.info(f"keep-alive ping {url} -> {resp.status_code}")
+            except Exception as exc:
+                logger.warning(f"keep-alive ping failed: {exc}")
+                
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     setup_logging()
     logger.info("PlaylistForge API starting up")
     SupabaseClient().create_tables()
+    keep_alive_task = asyncio.create_task(_keep_alive())
     yield
+    keep_alive_task.cancel()
     logger.info("PlaylistForge API shutting down")
 
 
