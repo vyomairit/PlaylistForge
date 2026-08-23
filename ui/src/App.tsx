@@ -22,7 +22,7 @@ export default function App() {
   if (!authChecked) return null
 
   return (
-    <BrowserRouter basename={import.meta.env.VITE_API_BASE_URL}>
+    <BrowserRouter>
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
         <Route path="/" element={user ? <Dashboard /> : <Navigate to="/login" replace />} />
