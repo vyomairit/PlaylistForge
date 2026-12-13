@@ -1,16 +1,30 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Navbar from '../components/Navbar'
+import ConfirmDialog from '../components/ConfirmDialog'
 import useStore from '../store/useStore'
-import { createPlaylist, addVideoToPlaylist, getUserPlaylists, getPlaylistItems } from '../api/youtube'
+import { createPlaylist, addVideoToPlaylist, getUserPlaylists, getPlaylistItems, removePlaylistItem } from '../api/youtube'
 
 type Privacy = 'public' | 'unlisted' | 'private'
+type Phase = 'adding' | 'removing'
+
+interface Result {
+  added: number
+  skipped: number
+  removed: number
+  removeError: string | null
+  sourceTitle: string
+}
 
 export default function PlaylistEditor() {
   const navigate = useNavigate()
-  const { sourceVideos, selectedVideoIds, myPlaylists, setMyPlaylists } = useStore()
+  const { sourcePlaylist, sourceVideos, selectedVideoIds, myPlaylists, setMyPlaylists, setSourceVideos, clearSelection } = useStore()
 
   const selected = sourceVideos.filter((v) => selectedVideoIds.has(v.video_id))
+  // Moving needs delete rights on the playlist the videos came from.
+  const canMove = !!sourcePlaylist && myPlaylists.some((p) => p.id === sourcePlaylist.id)
+  // Adding a playlist's videos to itself does nothing (and with "move" would delete them).
+  const targetOptions = myPlaylists.filter((p) => p.id !== sourcePlaylist?.id)
 
   const [mode, setMode] = useState<'new' | 'existing'>('new')
   const [title, setTitle] = useState('')
@@ -18,20 +32,40 @@ export default function PlaylistEditor() {
   const [privacy, setPrivacy] = useState<Privacy>('private')
   const [targetPlaylistId, setTargetPlaylistId] = useState('')
 
+  const [removeFromSource, setRemoveFromSource] = useState(false)
+  const moving = canMove && removeFromSource
+  const [confirmMove, setConfirmMove] = useState(false)
+
   const [saving, setSaving] = useState(false)
-  const [progress, setProgress] = useState(0)
-  const [done, setDone] = useState(false)
-  const [addedCount, setAddedCount] = useState(0)
-  const [skippedCount, setSkippedCount] = useState(0)
+  const [phase, setPhase] = useState<Phase>('adding')
+  const [progress, setProgress] = useState({ done: 0, total: 0 })
+  const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const targetName =
+    mode === 'new' ? `“${title.trim() || 'new playlist'}”` : `“${myPlaylists.find((p) => p.id === targetPlaylistId)?.title ?? 'playlist'}”`
+
+  function handleSubmit() {
+    if (mode === 'new' && !title.trim()) {
+      setError('Playlist title required.')
+      return
+    }
+    if (moving) setConfirmMove(true)
+    else handleSave()
+  }
 
   async function handleSave() {
     if (selected.length === 0) return
+    setConfirmMove(false)
     setSaving(true)
     setError(null)
-    setProgress(0)
-    setAddedCount(0)
-    setSkippedCount(0)
+    setPhase('adding')
+    setProgress({ done: 0, total: selected.length })
+
+    // Videos confirmed to be in the target, whether just added or already there.
+    const inTarget = new Set<string>()
+    let added = 0
+    let skipped = 0
 
     try {
       let playlistId = targetPlaylistId
@@ -54,31 +88,62 @@ export default function PlaylistEditor() {
         existing.forEach((v) => existingIds.add(v.video_id))
       }
 
-      let added = 0
-      let skipped = 0
       for (let i = 0; i < selected.length; i++) {
         const videoId = selected[i].video_id
         if (existingIds.has(videoId)) {
-          skipped++
+          if (!inTarget.has(videoId)) skipped++
         } else {
           await addVideoToPlaylist(playlistId, videoId)
           existingIds.add(videoId)
           added++
         }
-        setProgress(i + 1)
+        inTarget.add(videoId)
+        setProgress({ done: i + 1, total: selected.length })
       }
-      setAddedCount(added)
-      setSkippedCount(skipped)
-
-      setDone(true)
     } catch {
-      setError('Something went wrong. Check quota and try again.')
-    } finally {
+      // Never remove anything from the source unless every add succeeded.
+      setError(
+        `Something went wrong while adding (${added} added before the error). Check quota and try again.` +
+          (moving ? ' Nothing was removed from the current playlist.' : ''),
+      )
       setSaving(false)
+      return
     }
+
+    let removed = 0
+    let removeError: string | null = null
+    if (moving && sourcePlaylist) {
+      const sourceId = sourcePlaylist.id
+      const toRemove = selected.filter((v) => inTarget.has(v.video_id))
+      const removedItemIds = new Set<string>()
+      setPhase('removing')
+      setProgress({ done: 0, total: toRemove.length })
+      try {
+        for (const v of toRemove) {
+          await removePlaylistItem(sourceId, v.playlist_item_id)
+          removedItemIds.add(v.playlist_item_id)
+          removed++
+          setProgress({ done: removed, total: toRemove.length })
+        }
+      } catch {
+        removeError = `Removed ${removed} of ${toRemove.length} from the current playlist before an error. The rest are still in both playlists.`
+      }
+      if (removed > 0) {
+        const state = useStore.getState()
+        setSourceVideos(state.sourceVideos.filter((v) => !removedItemIds.has(v.playlist_item_id)))
+        setMyPlaylists(
+          state.myPlaylists.map((p) => (p.id === sourceId ? { ...p, item_count: Math.max(0, p.item_count - removed) } : p)),
+        )
+      }
+      clearSelection()
+    }
+
+    setResult({ added, skipped, removed, removeError, sourceTitle: sourcePlaylist?.title ?? '' })
+    setSaving(false)
   }
 
-  if (done) {
+  if (result) {
+    const { added: addedCount, skipped: skippedCount } = result
     return (
       <div className="min-h-screen bg-bg flex flex-col">
         <Navbar />
@@ -90,7 +155,9 @@ export default function PlaylistEditor() {
               {addedCount} video{addedCount !== 1 ? 's' : ''} added.
               {skippedCount > 0 &&
                 ` ${skippedCount} already in the playlist, skipped.`}
+              {result.removed > 0 && ` ${result.removed} removed from “${result.sourceTitle}”.`}
             </p>
+            {result.removeError && <p className="text-sm text-danger -mt-4 mb-6">{result.removeError}</p>}
             <button
               onClick={() => navigate('/')}
               className="btn btn-primary w-full"
@@ -135,7 +202,7 @@ export default function PlaylistEditor() {
               ← Back
             </button>
 
-            <h1 className="text-4xl font-semibold tracking-[-0.04em] text-ink mb-8">Add to Playlist</h1>
+            <h1 className="text-4xl font-semibold tracking-[-0.04em] text-ink mb-8">{moving ? 'Move to Playlist' : 'Add to Playlist'}</h1>
 
             <div className="flex gap-2 mb-6">
               {(['new', 'existing'] as const).map((m) => (
@@ -196,7 +263,7 @@ export default function PlaylistEditor() {
                   className="input px-3 py-2 text-sm"
                 >
                   <option value="">— choose —</option>
-                  {myPlaylists.map((p) => (
+                  {targetOptions.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.title} ({p.item_count})
                     </option>
@@ -205,32 +272,69 @@ export default function PlaylistEditor() {
               </div>
             )}
 
+            {canMove && (
+              <label className="mt-6 flex items-start gap-3 rounded-xl border border-line bg-card/70 p-3.5 cursor-pointer transition-colors hover:border-accent has-[:checked]:border-danger/40 has-[:checked]:bg-danger/5">
+                <input
+                  type="checkbox"
+                  checked={removeFromSource}
+                  onChange={(e) => setRemoveFromSource(e.target.checked)}
+                  disabled={saving}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-danger)]"
+                />
+                <span className="text-sm">
+                  <span className="font-medium text-ink">
+                    Remove from “{sourcePlaylist?.title}” after adding
+                  </span>
+                  <span className="block text-xs text-ink-3 mt-0.5">
+                    Moves the videos instead of copying. Only videos that end up in the target are removed.
+                    Uses 50 more quota units per video.
+                  </span>
+                </span>
+              </label>
+            )}
+
             {error && <p className="text-sm text-danger mt-4">{error}</p>}
 
             {saving && (
               <div className="mt-4">
                 <p className="text-sm text-ink-3 mb-1">
-                  Processing {progress} / {selected.length}…
+                  {phase === 'adding' ? 'Adding' : `Removing from “${sourcePlaylist?.title}”`} {progress.done} / {progress.total}…
                 </p>
                 <div className="w-full h-1.5 bg-line rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-accent rounded-full shadow-[0_0_10px_rgb(141_185_240/0.8)] transition-all"
-                    style={{ width: `${(progress / selected.length) * 100}%` }}
+                    className={`h-full rounded-full transition-all ${phase === 'adding' ? 'bg-accent shadow-[0_0_10px_rgb(141_185_240/0.8)]' : 'bg-danger'}`}
+                    style={{ width: `${(progress.done / Math.max(progress.total, 1)) * 100}%` }}
                   />
                 </div>
               </div>
             )}
 
             <button
-              onClick={handleSave}
+              onClick={handleSubmit}
               disabled={saving || selected.length === 0 || (mode === 'existing' && !targetPlaylistId)}
               className="btn btn-primary btn-lg mt-8 w-full"
             >
-              {saving ? 'Saving…' : `Add ${selected.length} video${selected.length !== 1 ? 's' : ''}`}
+              {saving ? 'Saving…' : `${moving ? 'Move' : 'Add'} ${selected.length} video${selected.length !== 1 ? 's' : ''}`}
             </button>
           </div>
         </main>
       </div>
+
+      <ConfirmDialog
+        open={confirmMove}
+        title={`Move ${selected.length} video${selected.length !== 1 ? 's' : ''}?`}
+        confirmLabel="Move"
+        onConfirm={handleSave}
+        onCancel={() => setConfirmMove(false)}
+      >
+        <p>
+          They will be added to <span className="font-semibold text-ink">{targetName}</span>, then removed from{' '}
+          <span className="font-semibold text-ink">“{sourcePlaylist?.title}”</span> on YouTube. The removal can't be undone.
+        </p>
+        <p className="mt-3 font-mono text-[11px] text-ink-3">
+          Up to {(selected.length * 100).toLocaleString()} quota units (50 to add + 50 to remove, per video)
+        </p>
+      </ConfirmDialog>
     </div>
   )
 }

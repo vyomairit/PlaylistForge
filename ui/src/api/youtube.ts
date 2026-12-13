@@ -3,12 +3,16 @@ import { createClient } from './client'
 const client = createClient('/api/youtube')
 
 export interface VideoItem {
+  /** The video's entry in this playlist; needed to remove it. */
+  playlist_item_id: string
   video_id: string
   title: string
   description: string
   thumbnail_url: string
   channel_title: string
   published_at: string
+  /** null when YouTube has no duration (deleted/private video); 0 for live streams. */
+  duration_seconds?: number | null
 }
 
 export interface PlaylistSummary {
@@ -60,6 +64,10 @@ export async function createPlaylist(
 
 export async function addVideoToPlaylist(playlistId: string, videoId: string): Promise<void> {
   await client.post(`/playlists/${playlistId}/videos`, { video_id: videoId })
+}
+
+export async function removePlaylistItem(playlistId: string, playlistItemId: string): Promise<void> {
+  await client.delete(`/playlists/${playlistId}/items/${playlistItemId}`)
 }
 
 export async function getQuotaStatus(): Promise<QuotaStatus> {

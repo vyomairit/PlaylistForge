@@ -136,6 +136,26 @@ body {
     color: var(--color-ink);
   }
 
+  .btn-danger {
+    background: var(--color-danger);
+    color: #fff;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: #b9403b;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px -10px rgb(208 80 74 / 0.8);
+  }
+
+  .btn-danger-ghost {
+    background: rgb(251 250 255 / 0.7);
+    border-color: rgb(208 80 74 / 0.35);
+    color: var(--color-danger);
+  }
+  .btn-danger-ghost:hover:not(:disabled) {
+    background: rgb(208 80 74 / 0.08);
+    border-color: var(--color-danger);
+  }
+
   .input {
     width: 100%;
     background: var(--color-card);
@@ -184,6 +204,13 @@ body {
   .live-dot {
     background: var(--color-peach);
     box-shadow: 0 0 10px rgb(245 182 158 / 0.9);
+  }
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
   }
 }
 
