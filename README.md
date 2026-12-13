@@ -130,7 +130,7 @@ npm run dev
 | `/api/youtube/playlists/{id}/videos` | POST | Add video to playlist |
 | `/api/youtube/quota` | GET | Current quota usage |
 
-All YouTube and `/api/auth/me` and `/logout` calls need `Authorization: Bearer <session id>`. `/api/health` returns `{"status": "ok"}`.
+Every endpoint except `/api/auth/login`, `/api/auth/callback`, `/api/youtube/quota` and `/api/health` needs `Authorization: Bearer <session id>`. `/api/health` returns `{"status": "ok"}`.
 
 ## Quota
 
