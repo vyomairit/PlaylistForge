@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import useStore from '../store/useStore'
-import { createPlaylist, addVideoToPlaylist, getUserPlaylists } from '../api/youtube'
+import { createPlaylist, addVideoToPlaylist, getUserPlaylists, getPlaylistItems } from '../api/youtube'
 
 type Privacy = 'public' | 'unlisted' | 'private'
 
@@ -21,6 +21,8 @@ export default function PlaylistEditor() {
   const [saving, setSaving] = useState(false)
   const [progress, setProgress] = useState(0)
   const [done, setDone] = useState(false)
+  const [addedCount, setAddedCount] = useState(0)
+  const [skippedCount, setSkippedCount] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   async function handleSave() {
@@ -28,6 +30,8 @@ export default function PlaylistEditor() {
     setSaving(true)
     setError(null)
     setProgress(0)
+    setAddedCount(0)
+    setSkippedCount(0)
 
     try {
       let playlistId = targetPlaylistId
@@ -44,10 +48,27 @@ export default function PlaylistEditor() {
         setMyPlaylists(refreshed)
       }
 
+      const existingIds = new Set<string>()
+      if (mode === 'existing') {
+        const existing = await getPlaylistItems(playlistId)
+        existing.forEach((v) => existingIds.add(v.video_id))
+      }
+
+      let added = 0
+      let skipped = 0
       for (let i = 0; i < selected.length; i++) {
-        await addVideoToPlaylist(playlistId, selected[i].video_id)
+        const videoId = selected[i].video_id
+        if (existingIds.has(videoId)) {
+          skipped++
+        } else {
+          await addVideoToPlaylist(playlistId, videoId)
+          existingIds.add(videoId)
+          added++
+        }
         setProgress(i + 1)
       }
+      setAddedCount(added)
+      setSkippedCount(skipped)
 
       setDone(true)
     } catch {
@@ -66,7 +87,9 @@ export default function PlaylistEditor() {
             <div className="mx-auto mb-4 h-12 w-12 rounded-full grid place-items-center bg-accent/25 ring-1 ring-accent text-accent-deep text-xl shadow-[0_0_24px_-6px_rgb(141_185_240/0.9)]">✓</div>
             <p className="text-2xl font-semibold tracking-tight text-ink mb-1">Done!</p>
             <p className="text-sm text-ink-3 mb-6">
-              {selected.length} video{selected.length !== 1 ? 's' : ''} added.
+              {addedCount} video{addedCount !== 1 ? 's' : ''} added.
+              {skippedCount > 0 &&
+                ` ${skippedCount} already in the playlist, skipped.`}
             </p>
             <button
               onClick={() => navigate('/')}
@@ -187,7 +210,7 @@ export default function PlaylistEditor() {
             {saving && (
               <div className="mt-4">
                 <p className="text-sm text-ink-3 mb-1">
-                  Adding {progress} / {selected.length}…
+                  Processing {progress} / {selected.length}…
                 </p>
                 <div className="w-full h-1.5 bg-line rounded-full overflow-hidden">
                   <div

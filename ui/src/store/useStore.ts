@@ -44,7 +44,12 @@ const useStore = create<StoreState>((set) => ({
   sourceVideos: [],
   selectedVideoIds: new Set(),
   setSourcePlaylist: (p) => set({ sourcePlaylist: p, selectedVideoIds: new Set() }),
-  setSourceVideos: (v) => set({ sourceVideos: v }),
+  setSourceVideos: (v) =>
+    set({
+      sourceVideos: [...v].sort((a, b) =>
+        a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true }),
+      ),
+    }),
   toggleVideoSelection: (id) =>
     set((state) => {
       const s = new Set(state.selectedVideoIds)
