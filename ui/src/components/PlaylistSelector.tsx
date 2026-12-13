@@ -81,7 +81,7 @@ export default function PlaylistSelector() {
   return (
     <div className="w-64 shrink-0 space-y-4">
       <div>
-        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 px-1">
+        <p className="eyebrow mb-2 px-1">
           Open by URL / ID
         </p>
         <div className="flex gap-1">
@@ -91,26 +91,26 @@ export default function PlaylistSelector() {
             onChange={(e) => setUrlInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleUrlLoad()}
             placeholder="Paste playlist URL or ID"
-            className="flex-1 min-w-0 border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="input flex-1 min-w-0 !w-auto px-3 py-1.5 text-xs"
           />
           <button
             onClick={handleUrlLoad}
             disabled={!urlInput.trim() || loadingVideos}
-            className="px-2 py-1.5 bg-blue-600 text-white text-xs rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors"
+            className="btn btn-primary !h-8 !px-3 !text-xs"
           >
             Load
           </button>
         </div>
-        {urlError && <p className="text-xs text-red-500 mt-1">{urlError}</p>}
+        {urlError && <p className="text-xs text-danger mt-1">{urlError}</p>}
       </div>
 
       <div>
-        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 px-1">
+        <p className="eyebrow mb-2 px-1">
           Your Playlists
         </p>
 
-        {loading && <p className="text-sm text-gray-500 px-1">Loading…</p>}
-        {error && <p className="text-sm text-red-500 px-1">{error}</p>}
+        {loading && <p className="text-sm text-ink-3 px-1">Loading…</p>}
+        {error && <p className="text-sm text-danger px-1">{error}</p>}
 
         <ul className="space-y-1">
           {myPlaylists.map((p) => (
@@ -118,31 +118,31 @@ export default function PlaylistSelector() {
               <button
                 onClick={() => loadPlaylist(p)}
                 className={`
-                  w-full flex items-center gap-2 px-2 py-2 rounded-md text-left transition-colors
+                  w-full flex items-center gap-2 px-2 py-2 rounded-[10px] text-left transition-colors
                   ${sourcePlaylist?.id === p.id
-                    ? 'bg-blue-50 text-blue-700'
-                    : 'text-gray-700 hover:bg-gray-100'
+                    ? 'bg-accent/25 text-ink ring-1 ring-accent'
+                    : 'text-ink-2 hover:bg-ink/5 hover:text-ink'
                   }
                 `}
               >
                 {p.thumbnail_url && (
-                  <img src={p.thumbnail_url} alt="" className="h-8 w-12 object-cover rounded shrink-0" />
+                  <img src={p.thumbnail_url} alt="" className="h-8 w-12 object-cover rounded-md shrink-0" />
                 )}
                 <span className="text-sm line-clamp-2 leading-tight flex-1">{p.title}</span>
-                <span className="text-xs text-gray-400 shrink-0">{p.item_count}</span>
+                <span className="text-xs text-ink-3 font-mono shrink-0">{p.item_count}</span>
               </button>
             </li>
           ))}
         </ul>
 
         {loadingVideos && (
-          <p className="text-xs text-gray-500 mt-3 px-1 animate-pulse">Loading videos…</p>
+          <p className="text-xs text-ink-3 mt-3 px-1 animate-pulse">Loading videos…</p>
         )}
       </div>
 
       {accessedPlaylists.length > 0 && (
         <div>
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 px-1">
+          <p className="eyebrow mb-2 px-1">
             Recently Accessed
           </p>
           <ul className="space-y-1">
@@ -151,23 +151,23 @@ export default function PlaylistSelector() {
                 <button
                   onClick={() => loadPlaylist(p)}
                   className={`
-                    w-full flex items-center gap-2 px-2 py-2 rounded-md text-left transition-colors
+                    w-full flex items-center gap-2 px-2 py-2 rounded-[10px] text-left transition-colors
                     ${sourcePlaylist?.id === p.id
-                      ? 'bg-blue-50 text-blue-700'
-                      : 'text-gray-700 hover:bg-gray-100'
+                      ? 'bg-accent/25 text-ink ring-1 ring-accent'
+                      : 'text-ink-2 hover:bg-ink/5 hover:text-ink'
                     }
                   `}
                 >
                   {p.thumbnail_url && (
-                    <img src={p.thumbnail_url} alt="" className="h-8 w-12 object-cover rounded shrink-0" />
+                    <img src={p.thumbnail_url} alt="" className="h-8 w-12 object-cover rounded-md shrink-0" />
                   )}
                   <div className="flex-1 min-w-0">
                     <span className="text-sm line-clamp-1 leading-tight block">{p.title}</span>
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs text-ink-3 font-mono">
                       {new Date(p.last_accessed_at).toLocaleDateString()}
                     </span>
                   </div>
-                  <span className="text-xs text-gray-400 shrink-0">{p.item_count}</span>
+                  <span className="text-xs text-ink-3 font-mono shrink-0">{p.item_count}</span>
                 </button>
               </li>
             ))}

@@ -59,18 +59,18 @@ export default function PlaylistEditor() {
 
   if (done) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col">
+      <div className="min-h-screen bg-bg flex flex-col">
         <Navbar />
         <div className="flex flex-1 items-center justify-center flex-col gap-4">
-          <div className="bg-white border border-gray-200 rounded-xl p-8 text-center max-w-sm w-full">
-            <p className="text-2xl mb-2">✓</p>
-            <p className="text-lg font-semibold text-gray-900 mb-1">Done!</p>
-            <p className="text-sm text-gray-500 mb-6">
+          <div className="card p-8 text-center max-w-sm w-full">
+            <div className="mx-auto mb-4 h-12 w-12 rounded-full grid place-items-center bg-accent/25 ring-1 ring-accent text-accent-deep text-xl shadow-[0_0_24px_-6px_rgb(141_185_240/0.9)]">✓</div>
+            <p className="text-2xl font-semibold tracking-tight text-ink mb-1">Done!</p>
+            <p className="text-sm text-ink-3 mb-6">
               {selected.length} video{selected.length !== 1 ? 's' : ''} added.
             </p>
             <button
               onClick={() => navigate('/')}
-              className="w-full px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
+              className="btn btn-primary w-full"
             >
               Back to Dashboard
             </button>
@@ -81,22 +81,22 @@ export default function PlaylistEditor() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
+    <div className="min-h-screen bg-bg flex flex-col">
       <Navbar />
 
       <div className="flex flex-1 overflow-hidden">
-        <aside className="w-72 shrink-0 border-r border-gray-200 bg-white overflow-y-auto p-4">
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
+        <aside className="w-72 shrink-0 border-r border-line bg-surface overflow-y-auto p-4">
+          <p className="eyebrow mb-3">
             Selected ({selected.length})
           </p>
           {selected.length === 0 ? (
-            <p className="text-sm text-gray-400">No videos selected.</p>
+            <p className="text-sm text-ink-3">No videos selected.</p>
           ) : (
             <ul className="space-y-2">
               {selected.map((v) => (
                 <li key={v.video_id} className="flex gap-2 items-start">
-                  <img src={v.thumbnail_url} alt="" className="h-10 w-16 object-cover rounded shrink-0" />
-                  <p className="text-xs text-gray-700 leading-tight line-clamp-3">{v.title}</p>
+                  <img src={v.thumbnail_url} alt="" className="h-10 w-16 object-cover rounded-md shrink-0" />
+                  <p className="text-xs text-ink-2 leading-tight line-clamp-3">{v.title}</p>
                 </li>
               ))}
             </ul>
@@ -107,22 +107,22 @@ export default function PlaylistEditor() {
           <div className="max-w-lg mx-auto">
             <button
               onClick={() => navigate('/')}
-              className="text-sm text-gray-500 hover:text-gray-800 mb-6 flex items-center gap-1"
+              className="text-sm text-ink-3 hover:text-accent-deep transition-colors mb-6 flex items-center gap-1"
             >
               ← Back
             </button>
 
-            <h1 className="text-xl font-semibold text-gray-900 mb-6">Add to Playlist</h1>
+            <h1 className="text-4xl font-semibold tracking-[-0.04em] text-ink mb-8">Add to Playlist</h1>
 
             <div className="flex gap-2 mb-6">
               {(['new', 'existing'] as const).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMode(m)}
-                  className={`px-4 py-2 text-sm font-medium rounded-lg border transition-colors ${
+                  className={`h-9 px-4 text-sm font-medium rounded-full border transition-all ${
                     mode === m
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'
+                      ? 'bg-accent/25 text-ink border-accent shadow-[0_0_0_4px_rgb(141_185_240/0.25)]'
+                      : 'bg-card/70 text-ink-2 border-line hover:border-ink/35 hover:text-ink'
                   }`}
                 >
                   {m === 'new' ? 'New playlist' : 'Existing playlist'}
@@ -133,30 +133,30 @@ export default function PlaylistEditor() {
             {mode === 'new' ? (
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Title</label>
+                  <label className="block text-sm font-medium text-ink-2 mb-1">Title</label>
                   <input
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="My Playlist"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="input px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                  <label className="block text-sm font-medium text-ink-2 mb-1">Description</label>
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     rows={3}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                    className="input px-3 py-2 text-sm resize-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Privacy</label>
+                  <label className="block text-sm font-medium text-ink-2 mb-1">Privacy</label>
                   <select
                     value={privacy}
                     onChange={(e) => setPrivacy(e.target.value as Privacy)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="input px-3 py-2 text-sm"
                   >
                     <option value="private">Private</option>
                     <option value="unlisted">Unlisted</option>
@@ -166,11 +166,11 @@ export default function PlaylistEditor() {
               </div>
             ) : (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Playlist</label>
+                <label className="block text-sm font-medium text-ink-2 mb-1">Playlist</label>
                 <select
                   value={targetPlaylistId}
                   onChange={(e) => setTargetPlaylistId(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="input px-3 py-2 text-sm"
                 >
                   <option value="">— choose —</option>
                   {myPlaylists.map((p) => (
@@ -182,16 +182,16 @@ export default function PlaylistEditor() {
               </div>
             )}
 
-            {error && <p className="text-sm text-red-500 mt-4">{error}</p>}
+            {error && <p className="text-sm text-danger mt-4">{error}</p>}
 
             {saving && (
               <div className="mt-4">
-                <p className="text-sm text-gray-500 mb-1">
+                <p className="text-sm text-ink-3 mb-1">
                   Adding {progress} / {selected.length}…
                 </p>
-                <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                <div className="w-full h-1.5 bg-line rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-blue-500 rounded-full transition-all"
+                    className="h-full bg-accent rounded-full shadow-[0_0_10px_rgb(141_185_240/0.8)] transition-all"
                     style={{ width: `${(progress / selected.length) * 100}%` }}
                   />
                 </div>
@@ -201,7 +201,7 @@ export default function PlaylistEditor() {
             <button
               onClick={handleSave}
               disabled={saving || selected.length === 0 || (mode === 'existing' && !targetPlaylistId)}
-              className="mt-6 w-full px-4 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="btn btn-primary btn-lg mt-8 w-full"
             >
               {saving ? 'Saving…' : `Add ${selected.length} video${selected.length !== 1 ? 's' : ''}`}
             </button>

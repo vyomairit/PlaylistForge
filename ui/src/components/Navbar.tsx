@@ -13,9 +13,9 @@ export default function Navbar() {
   }
 
   return (
-    <nav className="h-14 bg-white border-b border-gray-200 flex items-center px-4 gap-4">
-      <img src={logo} alt="PlaylistForge" className="h-8 w-8 rounded" />
-      <span className="font-semibold text-gray-900 text-sm tracking-tight">PlaylistForge</span>
+    <nav className="sticky top-0 z-40 h-14 glass-nav flex items-center px-4 gap-4">
+      <img src={logo} alt="PlaylistForge" className="h-8 w-8 rounded-lg bg-ink ring-1 ring-ink/10 shadow-[0_6px_18px_-6px_rgb(61_111_184/0.5)]" />
+      <span className="font-semibold text-ink text-[15px] tracking-tight">PlaylistForge</span>
 
       <div className="flex-1" />
 
@@ -30,13 +30,13 @@ export default function Navbar() {
               src={user.picture}
               alt={user.name}
               referrerPolicy="no-referrer"
-              className="h-8 w-8 rounded-full"
+              className="h-8 w-8 rounded-full ring-1 ring-line"
             />
           )}
-          <span className="text-sm text-gray-700 hidden sm:block">{user.name}</span>
+          <span className="text-sm text-ink-2 hidden sm:block">{user.name}</span>
           <button
             onClick={handleLogout}
-            className="text-sm text-gray-500 hover:text-red-500 transition-colors"
+            className="btn btn-ghost !h-8 !px-3 !text-[13px] hover:!text-danger hover:!border-danger/50"
           >
             Sign out
           </button>
