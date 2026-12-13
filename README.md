@@ -1,5 +1,7 @@
 # PlaylistForge
 
+![PlaylistForge sign-in page](docs/PlaylistForge.png)
+
 Manage YouTube playlists from a single interface. Browse any public playlist, select videos, then copy or move them into your own playlists, add new videos by link, or remove the ones you don't want — all without touching the YouTube UI.
 
 ## Features
