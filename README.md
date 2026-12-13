@@ -7,7 +7,7 @@ Manage YouTube playlists from a single interface. Browse any public playlist, se
 - Browse any public YouTube playlist by URL
 - Google OAuth2 login to act on your account
 - Videos are listed in ascending order by title
-- Select videos from a source playlist and add them to your own
+- Edit your playlists by adding videos selected from a source playlist, or create a new playlist for them
 - Videos already in the target playlist are skipped, not added twice
 - Quota indicator showing daily API usage (10,000 unit limit)
 
