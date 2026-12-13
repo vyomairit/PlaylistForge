@@ -1,17 +1,57 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { VideoItem } from '../api/youtube'
+import { formatDuration } from '../lib/youtube'
 import useStore from '../store/useStore'
 
 interface Props {
   video: VideoItem
+  /** Shown as a trash button on hover; omit when the user can't edit the playlist. */
+  onDelete?: (video: VideoItem) => void
 }
 
-export default function VideoCard({ video }: Props) {
+const HOVER_DELAY_MS = 350
+const TIP_WIDTH = 300
+const TIP_GAP = 8
+
+function durationLabel(seconds: number | null | undefined): string | null {
+  if (seconds == null) return null
+  return seconds === 0 ? 'LIVE' : formatDuration(seconds)
+}
+
+export default function VideoCard({ video, onDelete }: Props) {
   const { selectedVideoIds, toggleVideoSelection } = useStore()
   const selected = selectedVideoIds.has(video.video_id)
+  const duration = durationLabel(video.duration_seconds)
+
+  const [anchor, setAnchor] = useState<DOMRect | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+
+  // The tooltip is fixed-positioned, so it would drift if the grid scrolls under it.
+  useEffect(() => {
+    if (!anchor) return
+    const hide = () => setAnchor(null)
+    window.addEventListener('scroll', hide, true)
+    window.addEventListener('resize', hide)
+    return () => {
+      window.removeEventListener('scroll', hide, true)
+      window.removeEventListener('resize', hide)
+    }
+  }, [anchor])
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
 
   return (
     <div
       onClick={() => toggleVideoSelection(video.video_id)}
+      onMouseEnter={(e) => {
+        const el = e.currentTarget
+        timer.current = window.setTimeout(() => setAnchor(el.getBoundingClientRect()), HOVER_DELAY_MS)
+      }}
+      onMouseLeave={() => {
+        window.clearTimeout(timer.current)
+        setAnchor(null)
+      }}
       className={`
         group cursor-pointer rounded-[14px] border bg-card overflow-hidden transition-all duration-300 select-none hover:-translate-y-0.5
         ${selected
@@ -38,6 +78,34 @@ export default function VideoCard({ video }: Props) {
             </svg>
           )}
         </div>
+
+        {onDelete && (
+          <button
+            type="button"
+            aria-label={`Remove "${video.title}" from playlist`}
+            title="Remove from playlist"
+            onClick={(e) => {
+              e.stopPropagation()
+              setAnchor(null)
+              onDelete(video)
+            }}
+            className="absolute top-2 left-2 h-7 w-7 rounded-full grid place-items-center bg-white/85 text-danger border border-danger/30 backdrop-blur-sm opacity-0 scale-90 transition-all group-hover:opacity-100 group-hover:scale-100 focus-visible:opacity-100 hover:bg-danger hover:text-white"
+          >
+            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3M4 7h16" />
+            </svg>
+          </button>
+        )}
+
+        {duration && (
+          <span
+            className={`absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md font-mono text-[11px] font-medium backdrop-blur-sm ${
+              duration === 'LIVE' ? 'bg-danger text-white' : 'bg-ink/80 text-white'
+            }`}
+          >
+            {duration}
+          </span>
+        )}
       </div>
 
       <div className="p-3">
@@ -45,6 +113,39 @@ export default function VideoCard({ video }: Props) {
           {video.title}
         </p>
         <p className="text-xs text-ink-3 mt-1 truncate">{video.channel_title}</p>
+      </div>
+
+      {anchor && createPortal(<VideoTooltip video={video} duration={duration} anchor={anchor} />, document.body)}
+    </div>
+  )
+}
+
+function VideoTooltip({ video, duration, anchor }: { video: VideoItem; duration: string | null; anchor: DOMRect }) {
+  const left = Math.min(
+    Math.max(anchor.left + anchor.width / 2 - TIP_WIDTH / 2, TIP_GAP),
+    window.innerWidth - TIP_WIDTH - TIP_GAP,
+  )
+  // Prefer below the card; flip above when the card sits in the lower part of the screen.
+  const below = anchor.bottom + 160 < window.innerHeight
+  const position = below
+    ? { top: anchor.bottom + TIP_GAP }
+    : { bottom: window.innerHeight - anchor.top + TIP_GAP }
+
+  return (
+    <div
+      role="tooltip"
+      style={{ left, width: TIP_WIDTH, ...position }}
+      className="fixed z-50 pointer-events-none rounded-xl border border-line bg-card/95 backdrop-blur-md p-3 shadow-[0_20px_50px_-15px_rgb(29_27_58/0.35)] animate-[tip-in_0.18s_var(--ease-out-soft)]"
+    >
+      <p className="text-sm font-semibold leading-snug text-ink break-words">{video.title}</p>
+      <div className="mt-2 flex items-center gap-2 text-xs text-ink-2">
+        <span className="truncate">{video.channel_title || 'Unknown channel'}</span>
+        {duration && (
+          <>
+            <span className="text-ink-3">·</span>
+            <span className={`font-mono shrink-0 ${duration === 'LIVE' ? 'text-danger' : 'text-accent-deep'}`}>{duration}</span>
+          </>
+        )}
       </div>
     </div>
   )

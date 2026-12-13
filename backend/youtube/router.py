@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import math
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -12,7 +13,7 @@ from core.redis_client import get_redis
 from db import get_db
 from db import repository as repo
 from models.schemas import AddVideoRequest, CreatePlaylistRequest
-from youtube.client import YouTubeClient
+from youtube.client import VIDEOS_PER_REQUEST, YouTubeClient
 from youtube.quota_guard import QuotaGuard
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,10 @@ _TTL_PLAYLIST_META = 3600
 _TTL_PLAYLIST_ITEMS = 1800  
 _TTL_USER_PLAYLISTS = 300   
 _TTL_ACCESSED = 120         
+
+
+def _items_cache_key(playlist_id: str) -> str:
+    return f"playlist_items:v3:{playlist_id}"
 
 
 def _yt_client(user: dict) -> YouTubeClient:
@@ -64,7 +69,7 @@ async def get_playlist_items(
     redis: Redis = Depends(get_redis),
     db: Session = Depends(get_db),
 ):
-    cache_key = f"playlist_items:{playlist_id}"
+    cache_key = _items_cache_key(playlist_id)
     cached = await _cache_get(redis, cache_key)
     if cached:
         logger.debug("Cache hit: %s", cache_key)
@@ -75,6 +80,13 @@ async def get_playlist_items(
     client = _yt_client(user)
     items = await client.get_playlist_items(playlist_id)
     logger.info("Fetched %d items from playlist %s", len(items), playlist_id)
+
+    video_ids = list(dict.fromkeys(i["video_id"] for i in items if i["video_id"]))
+    if video_ids:
+        await guard.consume(units=math.ceil(len(video_ids) / VIDEOS_PER_REQUEST))
+        durations = await client.get_video_durations(video_ids)
+        for item in items:
+            item["duration_seconds"] = durations.get(item["video_id"])
 
     await _cache_set(redis, cache_key, items, _TTL_PLAYLIST_ITEMS)
 
@@ -200,8 +212,28 @@ async def add_video(
     result = await client.add_video_to_playlist(playlist_id, body.video_id)
     logger.info("Added video %s to playlist %s", body.video_id, playlist_id)
     # invalidate items cache for this playlist
-    await redis.delete(f"playlist_items:{playlist_id}")
+    await redis.delete(_items_cache_key(playlist_id))
     return result
+
+
+@router.delete("/playlists/{playlist_id}/items/{playlist_item_id}", status_code=204)
+async def remove_playlist_item(
+    playlist_id: str,
+    playlist_item_id: str,
+    user: dict = Depends(get_current_user),
+    redis: Redis = Depends(get_redis),
+):
+    guard = QuotaGuard(redis)
+    await guard.consume(units=50)
+    client = _yt_client(user)
+    await client.remove_playlist_item(playlist_item_id)
+    logger.info("Removed item %s from playlist %s", playlist_item_id, playlist_id)
+    # item list, item_count in metadata and the user's playlist list are all stale now
+    await redis.delete(
+        _items_cache_key(playlist_id),
+        f"playlist_meta:{playlist_id}",
+        f"user_playlists:{user.get('email', '')}",
+    )
 
 
 @router.get("/quota")

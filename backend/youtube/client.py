@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 
 from google.oauth2.credentials import Credentials
 from google.auth.transport.requests import Request
@@ -41,6 +42,23 @@ class YouTubeClient:
                 if not page_token:
                     break
             return [_map_video(i) for i in raw]
+
+        return await asyncio.to_thread(_fetch)
+
+    async def get_video_durations(self, video_ids: list[str]) -> dict[str, int]:
+        """Duration in seconds per video id. Costs 1 quota unit per 50 ids.
+        Deleted or private videos are absent from the result."""
+        def _fetch() -> dict[str, int]:
+            svc = self._service()
+            out: dict[str, int] = {}
+            for start in range(0, len(video_ids), VIDEOS_PER_REQUEST):
+                batch = video_ids[start:start + VIDEOS_PER_REQUEST]
+                data = svc.videos().list(part="contentDetails", id=",".join(batch), maxResults=VIDEOS_PER_REQUEST).execute()
+                for v in data.get("items", []):
+                    seconds = parse_iso8601_duration(v.get("contentDetails", {}).get("duration", ""))
+                    if seconds is not None:
+                        out[v["id"]] = seconds
+            return out
 
         return await asyncio.to_thread(_fetch)
 
@@ -121,6 +139,28 @@ class YouTubeClient:
 
         return await asyncio.to_thread(_add)
 
+    async def remove_playlist_item(self, playlist_item_id: str) -> None:
+        def _remove() -> None:
+            self._service().playlistItems().delete(id=playlist_item_id).execute()
+
+        await asyncio.to_thread(_remove)
+
+
+VIDEOS_PER_REQUEST = 50
+
+_DURATION_RE = re.compile(
+    r"^P(?:(?P<d>\d+)D)?(?:T(?:(?P<h>\d+)H)?(?:(?P<m>\d+)M)?(?:(?P<s>\d+)S)?)?$"
+)
+
+
+def parse_iso8601_duration(value: str) -> int | None:
+    """'PT1H2M3S' -> 3723. Returns None for empty or unparseable values (e.g. live streams 'P0D' -> 0)."""
+    match = _DURATION_RE.match(value or "")
+    if not match or value in ("P", "PT"):
+        return None
+    parts = {k: int(v) if v else 0 for k, v in match.groupdict().items()}
+    return parts["d"] * 86400 + parts["h"] * 3600 + parts["m"] * 60 + parts["s"]
+
 
 def _map_playlist(item: dict) -> dict:
     snippet = item.get("snippet", {})
@@ -140,6 +180,7 @@ def _map_video(item: dict) -> dict:
     thumbnails = snippet.get("thumbnails", {})
     thumb = (thumbnails.get("medium") or thumbnails.get("default") or {}).get("url", "")
     return {
+        "playlist_item_id": item.get("id", ""),
         "video_id": item.get("contentDetails", {}).get("videoId", ""),
         "title": snippet.get("title", ""),
         "description": snippet.get("description", ""),

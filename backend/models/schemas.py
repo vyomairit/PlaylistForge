@@ -13,12 +13,14 @@ class AddVideoRequest(BaseModel):
 
 
 class VideoItem(BaseModel):
+    playlist_item_id: str
     video_id: str
     title: str
     description: str
     thumbnail_url: str
     channel_title: str
     published_at: str
+    duration_seconds: int | None = None
 
 
 class PlaylistSummary(BaseModel):
