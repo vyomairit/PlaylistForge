@@ -9,8 +9,6 @@ Manage YouTube playlists from a single interface. Browse any public playlist, se
 - Videos are listed in ascending order by title
 - Select videos from a source playlist and add them to your own
 - Videos already in the target playlist are skipped, not added twice
-- Create, edit, and delete playlists
-- Multi-account support — link and switch between Google accounts
 - Quota indicator showing daily API usage (10,000 unit limit)
 
 ## Architecture
