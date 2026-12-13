@@ -23,6 +23,7 @@ interface StoreState {
   setSourcePlaylist: (p: PlaylistSummary) => void
   setSourceVideos: (v: VideoItem[]) => void
   toggleVideoSelection: (id: string) => void
+  setSelectedVideoIds: (ids: Iterable<string>) => void
   clearSelection: () => void
 
   myPlaylists: PlaylistSummary[]
@@ -56,6 +57,7 @@ const useStore = create<StoreState>((set) => ({
       s.has(id) ? s.delete(id) : s.add(id)
       return { selectedVideoIds: s }
     }),
+  setSelectedVideoIds: (ids) => set({ selectedVideoIds: new Set(ids) }),
   clearSelection: () => set({ selectedVideoIds: new Set() }),
 
   myPlaylists: [],

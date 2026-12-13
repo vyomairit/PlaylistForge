@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from db.schema import Playlist, User, UserAccessedPlaylist
@@ -73,3 +74,32 @@ def get_accessed_playlists(db: Session, email: str) -> list[dict]:
         }
         for a in accesses
     ]
+
+
+def delete_user_data(db: Session, email: str) -> list[str]:
+    """Forget a user on logout: their row, their access history, and any stored
+    playlist that no other user has opened. Playlists other users still reference
+    are kept, since they back those users' "recently accessed" lists.
+
+    Returns the YouTube ids of the playlists the user had opened, so the caller
+    can clear their cached data too."""
+    user = db.query(User).filter_by(email=email).first()
+    if not user:
+        return []
+
+    playlist_ids = [a.playlist_id for a in db.query(UserAccessedPlaylist).filter_by(user_id=user.id)]
+    yt_ids = [
+        p.yt_playlist_id for p in db.query(Playlist).filter(Playlist.id.in_(playlist_ids))
+    ] if playlist_ids else []
+
+    db.query(UserAccessedPlaylist).filter_by(user_id=user.id).delete(synchronize_session=False)
+    db.query(User).filter_by(id=user.id).delete(synchronize_session=False)
+    if playlist_ids:
+        still_referenced = select(UserAccessedPlaylist.playlist_id).where(
+            UserAccessedPlaylist.playlist_id.in_(playlist_ids)
+        )
+        db.query(Playlist).filter(
+            Playlist.id.in_(playlist_ids), ~Playlist.id.in_(still_referenced)
+        ).delete(synchronize_session=False)
+    db.commit()
+    return yt_ids

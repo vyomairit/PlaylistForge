@@ -43,3 +43,17 @@ export function parseVideoInputs(text: string): { ids: string[]; invalid: string
   }
   return { ids, invalid }
 }
+
+const normalize = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+
+/** Every word of the query must appear in the title or channel name; accents and case are ignored. */
+export function matchesQuery(query: string, ...fields: string[]): boolean {
+  const terms = normalize(query).split(/\s+/).filter(Boolean)
+  if (terms.length === 0) return true
+  const haystack = normalize(fields.join(' '))
+  return terms.every((t) => haystack.includes(t))
+}

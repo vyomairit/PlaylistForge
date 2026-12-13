@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from upstash_redis.asyncio import Redis
 
+from core import cache_keys as keys
 from core.dependencies import get_current_user
 from core.logging_config import setup_logging
 from core.redis_client import get_redis
@@ -26,10 +27,6 @@ _TTL_PLAYLIST_META = 3600
 _TTL_PLAYLIST_ITEMS = 1800  
 _TTL_USER_PLAYLISTS = 300   
 _TTL_ACCESSED = 120         
-
-
-def _items_cache_key(playlist_id: str) -> str:
-    return f"playlist_items:v3:{playlist_id}"
 
 
 def _yt_client(user: dict) -> YouTubeClient:
@@ -69,7 +66,7 @@ async def get_playlist_items(
     redis: Redis = Depends(get_redis),
     db: Session = Depends(get_db),
 ):
-    cache_key = _items_cache_key(playlist_id)
+    cache_key = keys.playlist_items(playlist_id)
     cached = await _cache_get(redis, cache_key)
     if cached:
         logger.debug("Cache hit: %s", cache_key)
@@ -91,7 +88,7 @@ async def get_playlist_items(
     await _cache_set(redis, cache_key, items, _TTL_PLAYLIST_ITEMS)
 
     # fetch metadata to persist (may hit cache)
-    meta_key = f"playlist_meta:{playlist_id}"
+    meta_key = keys.playlist_meta(playlist_id)
     meta = await _cache_get(redis, meta_key)
     if not meta:
         await guard.consume(units=1)
@@ -113,7 +110,7 @@ async def get_accessed_playlists(
     db: Session = Depends(get_db),
 ):
     email = user.get("email", "")
-    cache_key = f"accessed_playlists:{email}"
+    cache_key = keys.accessed_playlists(email)
     cached = await _cache_get(redis, cache_key)
     if cached:
         return {"playlists": cached}
@@ -130,7 +127,7 @@ async def get_playlist(
     redis: Redis = Depends(get_redis),
     db: Session = Depends(get_db),
 ):
-    cache_key = f"playlist_meta:{playlist_id}"
+    cache_key = keys.playlist_meta(playlist_id)
     cached = await _cache_get(redis, cache_key)
     if cached:
         logger.debug("Cache hit: %s", cache_key)
@@ -161,7 +158,7 @@ async def get_user_playlists(
     db: Session = Depends(get_db),
 ):
     email = user.get("email", "")
-    cache_key = f"user_playlists:{email}"
+    cache_key = keys.user_playlists(email)
     cached = await _cache_get(redis, cache_key)
     if cached:
         logger.debug("Cache hit: %s", cache_key)
@@ -195,7 +192,7 @@ async def create_playlist(
     result = await client.create_playlist(body.title, body.description, body.privacy)
     logger.info("Created playlist '%s' (privacy=%s)", body.title, body.privacy)
     # invalidate user playlists cache
-    await redis.delete(f"user_playlists:{user.get('email', '')}")
+    await redis.delete(keys.user_playlists(user.get("email", "")))
     return result
 
 
@@ -212,7 +209,7 @@ async def add_video(
     result = await client.add_video_to_playlist(playlist_id, body.video_id)
     logger.info("Added video %s to playlist %s", body.video_id, playlist_id)
     # invalidate items cache for this playlist
-    await redis.delete(_items_cache_key(playlist_id))
+    await redis.delete(keys.playlist_items(playlist_id))
     return result
 
 
@@ -230,9 +227,9 @@ async def remove_playlist_item(
     logger.info("Removed item %s from playlist %s", playlist_item_id, playlist_id)
     # item list, item_count in metadata and the user's playlist list are all stale now
     await redis.delete(
-        _items_cache_key(playlist_id),
-        f"playlist_meta:{playlist_id}",
-        f"user_playlists:{user.get('email', '')}",
+        keys.playlist_items(playlist_id),
+        keys.playlist_meta(playlist_id),
+        keys.user_playlists(user.get("email", "")),
     )
 
 

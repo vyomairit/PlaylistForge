@@ -8,10 +8,13 @@ Manage YouTube playlists from a single interface. Browse any public playlist, se
 - Google OAuth2 login to act on your account
 - Videos are listed in ascending order by title
 - Hover a video to see its full title, channel and duration; every thumbnail shows a duration badge (or LIVE)
+- Search the open playlist by title or channel (press `/`); select all matches in one click
 - Copy selected videos into one of your playlists, or into a new one
 - Move instead of copy: tick "Remove from … after adding" to also take the videos out of the source playlist
 - On playlists you own: add videos by pasting links or IDs, and delete videos one at a time (trash icon on hover) or in bulk from the selection
 - Every removal goes through a confirmation dialog that lists the videos and the quota cost
+- Copies, moves and deletes run as background jobs: keep browsing while a progress card shows each one
+- Notifications (bell in the navbar) report every job, with the failed videos and why; they are saved in the browser and survive a reload
 - Playlists you don't own are read-only: editing controls are hidden
 - Videos already in the target playlist are skipped, not added twice
 - Quota indicator showing daily API usage (10,000 unit limit)
@@ -57,14 +60,34 @@ Manage YouTube playlists from a single interface. Browse any public playlist, se
 3. For a new playlist, the backend creates it (50 units).
 4. For an existing playlist, the UI fetches the playlist's video IDs once before adding anything. The source playlist is not offered as a target.
 5. Each selected video already in the playlist is skipped. The rest are added one by one (50 units each).
-6. **Move only** (the checkbox appears when you own the source playlist): after a confirmation, every selected video that is now in the target is removed from the source (50 units each). If any add fails, nothing is removed.
+6. **Move only** (the checkbox appears when you own the source playlist): after a confirmation, every selected video that is now in the target is removed from the source (50 units each). Videos that failed to add stay in the source.
+
+This runs as a background job (see below), so the editor returns to the dashboard straight away.
 
 ### Editing a playlist you own
 
 A playlist counts as yours when it is in your playlist list (including your Likes and Uploads). For those, the dashboard shows:
 
 - **Add videos** — paste one or more YouTube links (`watch?v=`, `youtu.be/`, `shorts/`, `embed/`) or 11-character IDs. Duplicates and videos already in the playlist are skipped, then the list reloads.
-- **Delete** — the trash icon on a card removes that entry; **Delete N** removes every selected video (all copies if a video appears more than once). Both open a confirmation dialog first. If a delete fails part-way, the videos already removed disappear and the dialog offers to retry the rest.
+- **Delete** — the trash icon on a card removes that entry; **Delete N** removes every selected video (all copies if a video appears more than once). Both open a confirmation dialog first, then run as a background job; cards waiting to be removed are dimmed.
+
+### Signing out
+
+Signing out removes everything PlaylistForge kept about you, so the next sign-in starts fresh:
+
+- **Postgres:** your user row, your "recently accessed" history, and every stored playlist that no other user has opened (shared ones stay, since they back other users' history).
+- **Redis:** your session, your playlist list, your access history, and the cached items and details of every playlist you opened or own.
+- **Browser:** saved notifications and the session id.
+
+Each step is best-effort: if one fails it is logged, and you are still signed out. If a background job is running, you are asked first, since signing out stops it.
+
+### Background jobs and notifications
+
+Copies, moves and deletes are queued in the browser and run one at a time, so they never race for quota or edit the same playlist at once. A card in the bottom-right corner shows each job's phase and progress, and you can keep browsing or queue more work.
+
+- **Failures don't stop a job.** Each failed video is recorded with the reason (for example "Not found: the video may be deleted or private") and the job moves on. It stops early only when every later call would fail too: the network is down, the session expired, the server errors (often the daily quota), or three videos fail in a row.
+- **Every job ends in a notification**: success, a warning listing the failed videos, or an error with how many were not attempted. A toast shows it for a few seconds; the bell keeps the last 50 in `localStorage`, with unread counts.
+- **Jobs live in the tab.** The page asks before closing while a job runs. If it closes anyway, the next visit shows an "Interrupted" notification with how far the job got.
 
 ## Stack
 
@@ -143,7 +166,7 @@ npm run dev
 |---|---|---|
 | `/api/auth/login` | GET | Start Google OAuth flow |
 | `/api/auth/callback` | GET | Exchange code, create session, redirect to UI with session ID |
-| `/api/auth/logout` | POST | Delete session |
+| `/api/auth/logout` | POST | Delete the session and forget the user: their stored playlists and access history in Postgres, and their cached data in Redis |
 | `/api/auth/me` | GET | Current user info |
 
 ### YouTube

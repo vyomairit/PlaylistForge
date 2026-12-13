@@ -1,15 +1,32 @@
 import { logout } from '../api/auth'
 import useStore from '../store/useStore'
+import useJobs from '../store/useJobs'
 import logo from '../assets/playlistforge.png'
 import QuotaIndicator from './QuotaIndicator'
 import AccountSwitcher from './AccountSwitcher'
+import NotificationBell from './NotificationBell'
 
 export default function Navbar() {
   const { user } = useStore()
 
   async function handleLogout() {
-    await logout()
-    window.location.href = '/login'
+    const running = useJobs.getState().jobs.length
+    if (
+      running &&
+      !window.confirm(
+        `${running} playlist job${running === 1 ? ' is' : 's are'} still running. Signing out stops ${running === 1 ? 'it' : 'them'} part-way. Sign out anyway?`,
+      )
+    ) {
+      return
+    }
+    // The server forgets the session, stored playlists, history and caches; this browser
+    // forgets its notifications. Leaving the page (a full reload) clears in-memory state.
+    useJobs.getState().forgetForLogout()
+    try {
+      await logout()
+    } finally {
+      window.location.href = '/login'
+    }
   }
 
   return (
@@ -20,6 +37,8 @@ export default function Navbar() {
       <div className="flex-1" />
 
       <QuotaIndicator />
+
+      {user && <NotificationBell />}
 
       {user && <AccountSwitcher />}
 

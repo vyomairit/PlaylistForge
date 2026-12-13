@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { VideoItem } from '../api/youtube'
 import { formatDuration } from '../lib/youtube'
 import useStore from '../store/useStore'
+import useJobs from '../store/useJobs'
 
 interface Props {
   video: VideoItem
@@ -22,6 +23,8 @@ function durationLabel(seconds: number | null | undefined): string | null {
 export default function VideoCard({ video, onDelete }: Props) {
   const { selectedVideoIds, toggleVideoSelection } = useStore()
   const selected = selectedVideoIds.has(video.video_id)
+  // Queued for (or in the middle of) removal by a background job.
+  const pending = useJobs((s) => s.pendingItemIds.has(video.playlist_item_id))
   const duration = durationLabel(video.duration_seconds)
 
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
@@ -43,7 +46,8 @@ export default function VideoCard({ video, onDelete }: Props) {
 
   return (
     <div
-      onClick={() => toggleVideoSelection(video.video_id)}
+      onClick={() => !pending && toggleVideoSelection(video.video_id)}
+      aria-disabled={pending}
       onMouseEnter={(e) => {
         const el = e.currentTarget
         timer.current = window.setTimeout(() => setAnchor(el.getBoundingClientRect()), HOVER_DELAY_MS)
@@ -53,7 +57,8 @@ export default function VideoCard({ video, onDelete }: Props) {
         setAnchor(null)
       }}
       className={`
-        group cursor-pointer rounded-[14px] border bg-card overflow-hidden transition-all duration-300 select-none hover:-translate-y-0.5
+        relative group rounded-[14px] border bg-card overflow-hidden transition-all duration-300 select-none
+        ${pending ? 'opacity-50 grayscale cursor-progress' : 'cursor-pointer hover:-translate-y-0.5'}
         ${selected
           ? 'border-accent ring-4 ring-accent/30 shadow-[0_18px_40px_-14px_rgb(61_111_184/0.55)]'
           : 'border-line hover:border-peach hover:shadow-[0_18px_50px_-22px_rgb(240_159_128/0.9)]'
@@ -79,7 +84,13 @@ export default function VideoCard({ video, onDelete }: Props) {
           )}
         </div>
 
-        {onDelete && (
+        {pending && (
+          <span className="absolute inset-x-0 bottom-0 bg-danger/90 py-1 text-center text-[11px] font-semibold text-white">
+            Removing…
+          </span>
+        )}
+
+        {onDelete && !pending && (
           <button
             type="button"
             aria-label={`Remove "${video.title}" from playlist`}

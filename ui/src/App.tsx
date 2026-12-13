@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import LoginPage from './pages/LoginPage'
 import Dashboard from './pages/Dashboard'
 import PlaylistEditor from './pages/PlaylistEditor'
+import JobsDock from './components/JobsDock'
 import useStore from './store/useStore'
 import { getMe } from './api/auth'
 import { captureTokenFromUrl } from './api/token'
@@ -29,6 +30,7 @@ export default function App() {
         <Route path="/editor" element={user ? <PlaylistEditor /> : <Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to={user ? '/' : '/login'} replace />} />
       </Routes>
+      {user && <JobsDock />}
     </BrowserRouter>
   )
 }

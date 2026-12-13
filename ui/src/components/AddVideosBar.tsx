@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import axios from 'axios'
 import { addVideoToPlaylist } from '../api/youtube'
+import useJobs from '../store/useJobs'
+import { describeError } from '../jobs/runner'
 import { parseVideoInputs } from '../lib/youtube'
 
 interface Props {
@@ -51,6 +53,13 @@ export default function AddVideosBar({ playlistId, existingVideoIds, onAdded }: 
         setProgress({ done: added, total: fresh.length })
       } catch (error: unknown) {
         failure = `Stopped at ${id}: ${addErrorMessage(error)}.`
+        // Keep a record in notifications so it isn't lost when this message changes.
+        useJobs.getState().notify({
+          tone: added ? 'warning' : 'error',
+          title: `Added ${added} of ${fresh.length} pasted video${fresh.length === 1 ? '' : 's'}`,
+          body: `Stopped at ${id}; ${fresh.length - added - 1} not attempted. Paste them again to retry.`,
+          failed: [{ videoId: id, title: id, thumbnailUrl: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, action: 'add', reason: describeError(error).reason }],
+        })
         break
       }
     }
